@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FileDrop — Быстрый обмен большими файлами</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .drop-zone-active {
+      border-color: #4f46e5 !important;
+      background-color: #eef2ff !important;
+      transform: scale(1.01);
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+      animation: fadeSlideUp 0.22s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <button id="brandBtn" class="flex items-center gap-2.5 text-left group focus:outline-none">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm group-hover:bg-indigo-700 transition-colors">
+          <i data-lucide="cloud-upload" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <span class="font-bold text-lg tracking-tight text-slate-900 block leading-none">FileDrop</span>
+          <span class="text-xs text-slate-500 font-medium">Файлы 100+ МБ по ссылке</span>
+        </div>
+      </button>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <div id="quotaBadge" class="hidden sm:flex items-center gap-1.5 text-xs font-medium text-slate-600 bg-slate-100 px-3 py-1.5 rounded-full">
+          <i data-lucide="hard-drive" class="w-3.5 h-3.5 text-indigo-600"></i>
+          <span id="quotaText">Проверка памяти...</span>
+        </div>
+        <button id="serverInfoBtn" class="flex items-center gap-1.5 text-xs sm:text-sm font-medium text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg transition-colors">
+          <i data-lucide="server" class="w-4 h-4"></i>
+          <span>Для интернета</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-10">
+
+    <!-- VIEW 1: UPLOAD & FILE LIST -->
+    <section id="uploadView" class="space-y-8">
+      <!-- Hero & Dropzone -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-8">
+        <div class="text-center max-w-xl mx-auto mb-6">
+          <h1 class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+            Загрузите файл и получите ссылку
+          </h1>
+          <p class="mt-2 text-sm sm:text-base text-slate-600">
+            Поддержка файлов от 100 МБ и выше (видео, архивы, образы). Перейдите по созданной ссылке, чтобы скачать файл.
+          </p>
+        </div>
+
+        <!-- Drop Zone -->
+        <div id="dropZone" class="relative border-2 border-dashed border-slate-300 rounded-2xl p-8 sm:p-12 text-center transition-all duration-200 cursor-pointer hover:border-indigo-400 hover:bg-slate-50/70">
+          <input type="file" id="fileInput" class="hidden" multiple />
+          <div class="w-14 h-14 mx-auto rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-4">
+            <i data-lucide="upload-cloud" class="w-7 h-7"></i>
+          </div>
+          <p class="text-base sm:text-lg font-semibold text-slate-800">
+            Перетащите файлы сюда или нажмите для выбора
+          </p>
+          <p class="mt-1.5 text-xs sm:text-sm text-slate-500">
+            Любой формат • 100 МБ, 500 МБ, 1 ГБ и больше (зависит от свободной памяти браузера)
+          </p>
+          <button type="button" id="selectFileBtn" class="mt-5 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition-colors">
+            <i data-lucide="folder-open" class="w-4 h-4"></i>
+            <span>Выбрать файл</span>
+          </button>
+        </div>
+
+        <!-- Active Upload Progress -->
+        <div id="uploadProgressBox" class="hidden mt-6 bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5 animate-fade-up">
+          <div class="flex items-center justify-between gap-3 mb-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <i data-lucide="file-up" class="w-5 h-5 text-indigo-600 shrink-0"></i>
+              <span id="uploadingFileName" class="text-sm font-semibold text-slate-800 truncate">file.zip</span>
+            </div>
+            <span id="uploadingPercent" class="text-sm font-bold text-indigo-600 shrink-0">0%</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+            <div id="uploadingBar" class="h-full bg-indigo-600 rounded-full transition-all duration-150" style="width: 0%"></div>
+          </div>
+          <div class="mt-2 flex items-center justify-between text-xs text-slate-500">
+            <span id="uploadingSizeText">0 МБ / 0 МБ</span>
+            <span id="uploadingStatusText">Сохранение в хранилище...</span>
+          </div>
+        </div>
+
+        <!-- Latest Generated Link Banner -->
+        <div id="latestLinkBox" class="hidden mt-6 bg-emerald-50 border border-emerald-200 rounded-xl p-4 sm:p-5 animate-fade-up">
+          <div class="flex items-start gap-3">
+            <div class="w-9 h-9 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
+              <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+              <h3 class="text-sm font-semibold text-emerald-900">Файл загружен! Ваша ссылка готова:</h3>
+              <p id="latestFileMeta" class="text-xs text-emerald-700 mt-0.5"></p>
+              <div class="mt-3 flex flex-col sm:flex-row gap-2">
+                <input id="latestLinkInput" type="text" readonly class="flex-1 text-xs sm:text-sm bg-white border border-emerald-300 rounded-lg px-3 py-2 text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                <div class="flex gap-2 shrink-0">
+                  <button id="copyLatestBtn" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-medium transition-colors">
+                    <i data-lucide="copy" class="w-4 h-4"></i>
+                    <span>Копировать</span>
+                  </button>
+                  <button id="openLatestBtn" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs sm:text-sm font-medium transition-colors">
+                    <i data-lucide="external-link" class="w-4 h-4"></i>
+                    <span>Перейти</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Uploaded Files History -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div class="flex items-center gap-2">
+            <h2 class="text-lg font-bold text-slate-900">Загруженные файлы</h2>
+            <span id="filesCountBadge" class="text-xs font-semibold bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full">0</span>
+          </div>
+          <div class="relative w-full sm:w-64">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="searchInput" type="text" placeholder="Поиск по названию..." class="w-full pl-9 pr-3 py-1.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+          </div>
+        </div>
+
+        <div id="filesList" class="divide-y divide-slate-100">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div id="emptyFilesState" class="py-10 text-center">
+          <div class="w-12 h-12 mx-auto rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3">
+            <i data-lucide="inbox" class="w-6 h-6"></i>
+          </div>
+          <p class="text-sm font-medium text-slate-600">Пока нет загруженных файлов</p>
+          <p class="text-xs text-slate-400 mt-1">Загрузите любой файл выше, чтобы получить ссылку для скачивания</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: DOWNLOAD PAGE (#file=<id>) -->
+    <section id="downloadView" class="hidden max-w-xl mx-auto animate-fade-up">
+      <button id="backToUploadBtn" class="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-indigo-600 mb-4 transition-colors">
+        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+        <span>Загрузить другой файл</span>
+      </button>
+
+      <!-- File Found Card -->
+      <div id="downloadCard" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 text-center">
+        <div id="downloadFileIconWrap" class="w-16 h-16 mx-auto rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-4">
+          <i data-lucide="file-down" class="w-8 h-8"></i>
+        </div>
+
+        <h1 id="downloadFileName" class="text-xl sm:text-2xl font-bold text-slate-900 break-all">filename.zip</h1>
+        <div class="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm text-slate-500">
+          <span id="downloadFileSize" class="font-semibold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-md">0 МБ</span>
+          <span id="downloadFileType" class="bg-slate-100 px-2.5 py-1 rounded-md">application/octet-stream</span>
+          <span id="downloadFileDate" class="bg-slate-100 px-2.5 py-1 rounded-md">Сегодня</span>
+        </div>
+
+        <!-- Optional Preview for Images / Text / Video / Audio -->
+        <div id="filePreviewBox" class="hidden mt-6 rounded-xl border border-slate-200 bg-slate-50 p-3 overflow-hidden"></div>
+
+        <div class="mt-7 flex flex-col sm:flex-row gap-3 justify-center">
+          <button id="downloadActionBtn" class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-sm transition-colors text-base">
+            <i data-lucide="download" class="w-5 h-5"></i>
+            <span>Скачать файл</span>
+          </button>
+          <button id="copyDownloadLinkBtn" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium transition-colors text-sm">
+            <i data-lucide="link" class="w-4 h-4"></i>
+            <span>Копировать ссылку</span>
+          </button>
+        </div>
+
+        <p id="downloadCountText" class="mt-4 text-xs text-slate-400">Скачиваний: 0</p>
+      </div>
+
+      <!-- File Not Found Card -->
+      <div id="notFoundCard" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-8 text-center">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mb-4">
+          <i data-lucide="file-x" class="w-7 h-7"></i>
+        </div>
+        <h2 class="text-xl font-bold text-slate-900">Файл не найден</h2>
+        <p class="mt-2 text-sm text-slate-600">
+          Возможно, файл был удалён или ссылка была создана в другом браузере / на другом устройстве.
+        </p>
+        <button id="notFoundBackBtn" class="mt-5 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors">
+          <span>Вернуться к загрузке</span>
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Delete Confirmation Modal -->
+  <div id="deleteModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl animate-fade-up">
+      <div class="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mb-3">
+        <i data-lucide="trash-2" class="w-5 h-5"></i>
+      </div>
+      <h3 class="text-lg font-bold text-slate-900">Удалить файл?</h3>
+      <p id="deleteModalDesc" class="mt-1.5 text-sm text-slate-600">Файл и ссылка на него перестанут работать.</p>
+      <div class="mt-5 flex justify-end gap-2.5">
+        <button id="cancelDeleteBtn" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors">Отмена</button>
+        <button id="confirmDeleteBtn" class="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition-colors">Удалить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Server Mode Info Modal -->
+  <div id="serverModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl animate-fade-up max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <div class="w-9 h-9 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <i data-lucide="globe" class="w-5 h-5"></i>
+          </div>
+          <h3 class="text-lg font-bold text-slate-900">Как сделать ссылки доступными всем в интернете</h3>
+        </div>
+        <button id="closeServerModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-sm text-slate-600 leading-relaxed">
+        Сейчас сайт работает полностью на чистом HTML + IndexedDB: файлы размером 100+ МБ сохраняются прямо в вашем браузере, и ссылки открываются на этом же устройстве.
+      </p>
+      <p class="mt-2 text-sm text-slate-600 leading-relaxed">
+        Чтобы отправлять ссылки другим людям через интернет, нужен сервер (например, Node.js + Express + Multer). Вот готовый код сервера без лимита 100 МБ:
+      </p>
+      <pre class="mt-3 bg-slate-900 text-slate-100 text-xs p-3.5 rounded-xl overflow-x-auto font-mono leading-relaxed"><code>const express = require('express');
+const multer = require('multer');
+const path = require('path');
+const app = express();
+
+const upload = multer({
+  dest: 'uploads/',
+  limits: { fileSize: 2 * 1024 * 1024 * 1024 } // до 2 ГБ
+});
+
+app.post('/upload', upload.single('file'), (req, res) => {
+  res.json({ url: `/download/${req.file.filename}` });
+});
+
+app.get('/download/:id', (req, res) => {
+  res.download(path.join(__dirname, 'uploads', req.params.id));
+});
+
+app.listen(3000, () => console.log('Server running on :3000'));</code></pre>
+      <div class="mt-4 flex justify-end">
+        <button id="closeServerModalOkBtn" class="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition-colors">Понятно</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 animate-fade-up">
+    <i data-lucide="check" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toastText">Скопировано</span>
+  </div>
+
+  <script>
+    // --- IndexedDB Setup (Supports 100+ MB files) ---
+    const DB_NAME = 'FileDropStorage';
+    const DB_VERSION = 1;
+    const STORE_NAME = 'files';
+    let db = null;
+    const memoryFallback = new Map();
+
+    function openDB() {
+      return new Promise((resolve) => {
+        try {
+          if (!window.indexedDB) {
+            resolve(null);
+            return;
+          }
+          const req = indexedDB.open(DB_NAME, DB_VERSION);
+          req.onupgradeneeded = (e) => {
+            const database = e.target.result;
+            if (!database.objectStoreNames.contains(STORE_NAME)) {
+              database.createObjectStore(STORE_NAME, { keyPath: 'id' });
+            }
+          };
+          req.onsuccess = (e) => {
+            db = e.target.result;
+            resolve(db);
+          };
+          req.onerror = () => resolve(null);
+        } catch (err) {
+          resolve(null);
+        }
+      });
+    }
+
+    function saveFileToDB(record) {
+      return new Promise((resolve) => {
+        if (!db) {
+          memoryFallback.set(record.id, record);
+          resolve(record);
+          return;
+        }
+        try {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          const store = tx.objectStore(STORE_NAME);
+          const req = store.put(record);
+          req.onsuccess = () => resolve(record);
+          req.onerror = () => {
+            memoryFallback.set(record.id, record);
+            resolve(record);
+          };
+        } catch (err) {
+          memoryFallback.set(record.id, record);
+          resolve(record);
+        }
+      });
+    }
+
+    function getFileFromDB(id) {
+      return new Promise((resolve) => {
+        if (!db) {
+          resolve(memoryFallback.get(id) || null);
+          return;
+        }
+        try {
+          const tx = db.transaction(STORE_NAME, 'readonly');
+          const store = tx.objectStore(STORE_NAME);
+          const req = store.get(id);
+          req.onsuccess = () => resolve(req.result || memoryFallback.get(id) || null);
+          req.onerror = () => resolve(memoryFallback.get(id) || null);
+        } catch (err) {
+          resolve(memoryFallback.get(id) || null);
+        }
+      });
+    }
+
+    function getAllFilesFromDB() {
+      return new Promise((resolve) => {
+        if (!db) {
+          resolve(Array.from(memoryFallback.values()).sort((a, b) => b.createdAt - a.createdAt));
+          return;
+        }
+        try {
+          const tx = db.transaction(STORE_NAME, 'readonly');
+          const store = tx.objectStore(STORE_NAME);
+          const req = store.getAll();
+          req.onsuccess = () => {
+            const list = (req.result || []).sort((a, b) => b.createdAt - a.createdAt);
+            resolve(list);
+          };
+          req.onerror = () => resolve(Array.from(memoryFallback.values()));
+        } catch (err) {
+          resolve(Array.from(memoryFallback.values()));
+        }
+      });
+    }
+
+    function deleteFileFromDB(id) {
+      return new Promise((resolve) => {
+        memoryFallback.delete(id);
+        if (!db) {
+          resolve();
+          return;
+        }
+        try {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          const store = tx.objectStore(STORE_NAME);
+          const req = store.delete(id);
+          req.onsuccess = () => resolve();
+          req.onerror = () => resolve();
+        } catch (err) {
+          resolve();
+        }
+      });
+    }
+
+    // --- Utilities ---
+    function generateId() {
+      const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+      let id = 'fd-';
+      for (let i = 0; i < 7; i++) {
+        id += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return id;
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes || bytes === 0) return '0 Б';
+      const k = 1024;
+      const sizes = ['Б', 'КБ', 'МБ', 'ГБ', 'ТБ'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    }
+
+    function formatDate(ts) {
+      return new Date(ts).toLocaleString('ru-RU', {
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
+
+    function buildShareUrl(id) {
+      const base = window.location.href.split('#')[0];
+      return `${base}#file=${id}`;
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      const toastText = document.getElementById('toastText');
+      toastText.textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2600);
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast('Ссылка скопирована в буфер обмена');
+        }).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('Ссылка скопирована');
+      } catch (e) {
+        showToast('Скопируйте ссылку вручную');
+      }
+    }
+
+    async function updateStorageQuota() {
+      const quotaText = document.getElementById('quotaText');
+      try {
+        if (navigator.storage && navigator.storage.estimate) {
+          const est = await navigator.storage.estimate();
+          const free = (est.quota || 0) - (est.usage || 0);
+          quotaText.textContent = `Свободно: ${formatBytes(free)}`;
+          return;
+        }
+      } catch (e) {}
+      quotaText.textContent = 'IndexedDB активно';
+    }
+
+    // --- State & Elements ---
+    let allFiles = [];
+    let pendingDeleteId = null;
+    let currentDownloadFile = null;
+    let currentPreviewUrl = null;
+
+    const uploadView = document.getElementById('uploadView');
+    const downloadView = document.getElementById('downloadView');
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const selectFileBtn = document.getElementById('selectFileBtn');
+    const uploadProgressBox = document.getElementById('uploadProgressBox');
+    const uploadingFileName = document.getElementById('uploadingFileName');
+    const uploadingPercent = document.getElementById('uploadingPercent');
+    const uploadingBar = document.getElementById('uploadingBar');
+    const uploadingSizeText = document.getElementById('uploadingSizeText');
+    const uploadingStatusText = document.getElementById('uploadingStatusText');
+    const latestLinkBox = document.getElementById('latestLinkBox');
+    const latestFileMeta = document.getElementById('latestFileMeta');
+    const latestLinkInput = document.getElementById('latestLinkInput');
+    const filesList = document.getElementById('filesList');
+    const emptyFilesState = document.getElementById('emptyFilesState');
+    const filesCountBadge = document.getElementById('filesCountBadge');
+    const searchInput = document.getElementById('searchInput');
+
+    // --- Upload Handler ---
+    async function handleFiles(fileList) {
+      if (!fileList || fileList.length === 0) return;
+      for (const file of fileList) {
+        await processSingleFile(file);
+      }
+      fileInput.value = '';
+    }
+
+    async function processSingleFile(file) {
+      uploadProgressBox.classList.remove('hidden');
+      latestLinkBox.classList.add('hidden');
+      uploadingFileName.textContent = file.name;
+      uploadingPercent.textContent = '0%';
+      uploadingBar.style.width = '0%';
+      uploadingSizeText.textContent = `0 Б / ${formatBytes(file.size)}`;
+      uploadingStatusText.textContent = 'Чтение и сохранение файла...';
+
+      let progress = 10;
+      const timer = setInterval(() => {
+        if (progress < 85) {
+          progress += Math.random() * 18;
+          if (progress > 85) progress = 85;
+          uploadingBar.style.width = `${Math.round(progress)}%`;
+          uploadingPercent.textContent = `${Math.round(progress)}%`;
+          uploadingSizeText.textContent = `${formatBytes((file.size * progress) / 100)} / ${formatBytes(file.size)}`;
+        }
+      }, 90);
+
+      const id = generateId();
+      const record = {
+        id,
+        name: file.name,
+        size: file.size,
+        type: file.type || 'application/octet-stream',
+        blob: file,
+        createdAt: Date.now(),
+        downloads: 0
+      };
+
+      await saveFileToDB(record);
+      clearInterval(timer);
+
+      uploadingBar.style.width = '100%';
+      uploadingPercent.textContent = '100%';
+      uploadingSizeText.textContent = `${formatBytes(file.size)} / ${formatBytes(file.size)}`;
+      uploadingStatusText.textContent = 'Готово!';
+
+      setTimeout(() => {
+        uploadProgressBox.classList.add('hidden');
+      }, 600);
+
+      const url = buildShareUrl(id);
+      latestFileMeta.textContent = `${file.name} • ${formatBytes(file.size)}`;
+      latestLinkInput.value = url;
+      latestLinkInput.dataset.fileId = id;
+      latestLinkBox.classList.remove('hidden');
+
+      await refreshFilesList();
+      await updateStorageQuota();
+      showToast('Файл успешно загружен');
+    }
+
+    // --- Render Files List ---
+    async function refreshFilesList() {
+      allFiles = await getAllFilesFromDB();
+      renderFilesList();
+    }
+
+    function renderFilesList() {
+      const q = searchInput.value.trim().toLowerCase();
+      const filtered = allFiles.filter(f => f.name.toLowerCase().includes(q));
+      filesCountBadge.textContent = allFiles.length;
+
+      if (filtered.length === 0) {
+        filesList.innerHTML = '';
+        emptyFilesState.classList.remove('hidden');
+        return;
+      }
+
+      emptyFilesState.classList.add('hidden');
+      filesList.innerHTML = filtered.map(f => {
+        const shareUrl = buildShareUrl(f.id);
+        return `
+          <div class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                <i data-lucide="file" class="w-5 h-5"></i>
+              </div>
+              <div class="min-w-0">
+                <button data-action="open" data-id="${f.id}" class="text-sm font-semibold text-slate-900 hover:text-indigo-600 truncate block max-w-full text-left transition-colors">
+                  ${escapeHtml(f.name)}
+                </button>
+                <div class="text-xs text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+                  <span class="font-medium text-slate-700">${formatBytes(f.size)}</span>
+                  <span>•</span>
+                  <span>${formatDate(f.createdAt)}</span>
+                  <span>•</span>
+                  <span>Скачиваний: ${f.downloads || 0}</span>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button data-action="copy" data-url="${shareUrl}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition-colors" title="Копировать ссылку">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                <span>Ссылка</span>
+              </button>
+              <button data-action="open" data-id="${f.id}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition-colors">
+                <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                <span>Открыть</span>
+              </button>
+              <button data-action="delete" data-id="${f.id}" data-name="${escapeHtml(f.name)}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors" title="Удалить файл">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // --- Router (#file=<id>) ---
+    async function handleRoute() {
+      if (currentPreviewUrl) {
+        URL.revokeObjectURL(currentPreviewUrl);
+        currentPreviewUrl = null;
+      }
+
+      const hash = window.location.hash;
+      const match = hash.match(/^#file=([a-zA-Z0-9_-]+)$/);
+
+      if (!match) {
+        downloadView.classList.add('hidden');
+        uploadView.classList.remove('hidden');
+        await refreshFilesList();
+        return;
+      }
+
+      const fileId = match[1];
+      uploadView.classList.add('hidden');
+      downloadView.classList.remove('hidden');
+
+      const record = await getFileFromDB(fileId);
+      const downloadCard = document.getElementById('downloadCard');
+      const notFoundCard = document.getElementById('notFoundCard');
+
+      if (!record) {
+        currentDownloadFile = null;
+        downloadCard.classList.add('hidden');
+        notFoundCard.classList.remove('hidden');
+        return;
+      }
+
+      currentDownloadFile = record;
+      notFoundCard.classList.add('hidden');
+      downloadCard.classList.remove('hidden');
+
+      document.getElementById('downloadFileName').textContent = record.name;
+      document.getElementById('downloadFileSize').textContent = formatBytes(record.size);
+      document.getElementById('downloadFileType').textContent = record.type;
+      document.getElementById('downloadFileDate').textContent = formatDate(record.createdAt);
+      document.getElementById('downloadCountText').textContent = `Скачиваний: ${record.downloads || 0}`;
+
+      renderPreview(record);
+    }
+
+    function renderPreview(record) {
+      const box = document.getElementById('filePreviewBox');
+      box.innerHTML = '';
+      box.classList.add('hidden');
+
+      if (!record.blob) return;
+      const type = record.type || '';
+
+      if (type.startsWith('image/')) {
+        currentPreviewUrl = URL.createObjectURL(record.blob);
+        box.innerHTML = `<img src="${currentPreviewUrl}" alt="${escapeHtml(record.name)}" class="max-h-64 mx-auto rounded-lg object-contain" />`;
+        box.classList.remove('hidden');
+      } else if (type.startsWith('video/') && record.size < 300 * 1024 * 1024) {
+        currentPreviewUrl = URL.createObjectURL(record.blob);
+        box.innerHTML = `<video src="${currentPreviewUrl}" controls class="max-h-64 w-full rounded-lg"></video>`;
+        box.classList.remove('hidden');
+      } else if (type.startsWith('audio/')) {
+        currentPreviewUrl = URL.createObjectURL(record.blob);
+        box.innerHTML = `<audio src="${currentPreviewUrl}" controls class="w-full"></audio>`;
+        box.classList.remove('hidden');
+      }
+    }
+
+    async function triggerDownload() {
+      if (!currentDownloadFile || !currentDownloadFile.blob) return;
+      const blobUrl = URL.createObjectURL(currentDownloadFile.blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = currentDownloadFile.name;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+
+      currentDownloadFile.downloads = (currentDownloadFile.downloads || 0) + 1;
+      await saveFileToDB(currentDownloadFile);
+      document.getElementById('downloadCountText').textContent = `Скачиваний: ${currentDownloadFile.downloads}`;
+      showToast('Скачивание началось');
+    }
+
+    // --- Event Listeners ---
+    selectFileBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      fileInput.click();
+    });
+
+    dropZone.addEventListener('click', () => {
+      fileInput.click();
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      handleFiles(e.target.files);
+    });
+
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('drop-zone-active');
+    });
+
+    dropZone.addEventListener('dragleave', () => {
+      dropZone.classList.remove('drop-zone-active');
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('drop-zone-active');
+      if (e.dataTransfer && e.dataTransfer.files) {
+        handleFiles(e.dataTransfer.files);
+      }
+    });
+
+    document.getElementById('copyLatestBtn').addEventListener('click', () => {
+      copyText(latestLinkInput.value);
+    });
+
+    document.getElementById('openLatestBtn').addEventListener('click', () => {
+      const id = latestLinkInput.dataset.fileId;
+      if (id) window.location.hash = `file=${id}`;
+    });
+
+    searchInput.addEventListener('input', renderFilesList);
+
+    filesList.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      if (action === 'copy') {
+        copyText(btn.dataset.url);
+      } else if (action === 'open') {
+        window.location.hash = `file=${btn.dataset.id}`;
+      } else if (action === 'delete') {
+        pendingDeleteId = btn.dataset.id;
+        document.getElementById('deleteModalDesc').textContent = `Файл «${btn.dataset.name}» и ссылка на него перестанут работать.`;
+        document.getElementById('deleteModal').classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('cancelDeleteBtn').addEventListener('click', () => {
+      pendingDeleteId = null;
+      document.getElementById('deleteModal').classList.add('hidden');
+    });
+
+    document.getElementById('confirmDeleteBtn').addEventListener('click', async () => {
+      if (pendingDeleteId) {
+        await deleteFileFromDB(pendingDeleteId);
+        pendingDeleteId = null;
+        document.getElementById('deleteModal').classList.add('hidden');
+        await refreshFilesList();
+        await updateStorageQuota();
+        showToast('Файл удалён');
+      }
+    });
+
+    document.getElementById('downloadActionBtn').addEventListener('click', triggerDownload);
+
+    document.getElementById('copyDownloadLinkBtn').addEventListener('click', () => {
+      if (currentDownloadFile) {
+        copyText(buildShareUrl(currentDownloadFile.id));
+      }
+    });
+
+    function goHome() {
+      window.location.hash = '';
+    }
+
+    document.getElementById('brandBtn').addEventListener('click', goHome);
+    document.getElementById('backToUploadBtn').addEventListener('click', goHome);
+    document.getElementById('notFoundBackBtn').addEventListener('click', goHome);
+
+    const serverModal = document.getElementById('serverModal');
+    document.getElementById('serverInfoBtn').addEventListener('click', () => serverModal.classList.remove('hidden'));
+    document.getElementById('closeServerModalBtn').addEventListener('click', () => serverModal.classList.add('hidden'));
+    document.getElementById('closeServerModalOkBtn').addEventListener('click', () => serverModal.classList.add('hidden'));
+
+    window.addEventListener('hashchange', handleRoute);
+
+    // --- Init ---
+    (async function init() {
+      if (window.lucide) lucide.createIcons();
+      await openDB();
+      await updateStorageQuota();
+      await handleRoute();
+    })();
+  </script>
+</body>
+</html>
