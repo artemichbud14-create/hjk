@@ -2,7 +2,7 @@ name: Deploy site to GitHub Pages
 
 on:
   push:
-    branches: [arena/6e0714dd-hjk]
+    branches: [arena/6e0714dd-hjk, main]
   workflow_dispatch:
 
 permissions:
@@ -23,11 +23,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Enable GitHub Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
 
       - name: Prepare static site
         run: |
