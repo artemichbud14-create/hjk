@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="HJK Market — загрузка и публикация файлов до 1 ГБ. Ссылка после каждой публикации.">
+  <title>HJK Market — файлы до 1 ГБ</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📦</text></svg>">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <header class="topbar">
+    <a class="logo" href="./"><span class="logo-ico">📦</span> HJK&nbsp;Market</a>
+    <div class="topbar-right">
+      <span id="api-status" class="badge badge-muted">проверка сервера…</span>
+      <a class="btn-ghost" href="#market">🏪 Магазин</a>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- ============ ГЛАВНАЯ ============ -->
+    <section id="view-home">
+
+      <div class="hero">
+        <h1>Загружай файлы <span class="grad">до 1&nbsp;ГБ</span><br>и публикуй их с готовой ссылкой</h1>
+        <p class="hero-sub">Каждая публикация сразу попадает в общий магазин — а тебе выдаётся ссылка,
+           по которой файл можно скачать в один клик.</p>
+      </div>
+
+      <!-- ЗАГРУЗКА -->
+      <div class="upload-card">
+        <div id="dropzone" class="dropzone">
+          <div class="dz-icon">⬆️</div>
+          <div class="dz-text">Перетащи файл сюда или <label for="file-input" class="dz-link">выбери его</label></div>
+          <div class="dz-hint">До 1 ГБ за раз · без регистрации</div>
+          <input type="file" id="file-input" hidden>
+        </div>
+
+        <form id="upload-form" class="upload-form hidden" autocomplete="off">
+          <div class="file-row">
+            <span id="uf-icon" class="uf-ico">📄</span>
+            <div class="file-meta">
+              <div id="uf-name" class="uf-name" title=""></div>
+              <div id="uf-size" class="uf-size"></div>
+            </div>
+            <button type="button" id="uf-clear" class="btn-icon" title="Убрать файл">✕</button>
+          </div>
+
+          <label class="field">
+            <span>Описание (необязательно)</span>
+            <textarea id="uf-desc" rows="2" maxlength="2000" placeholder="О чём этот файл?"></textarea>
+          </label>
+
+          <label class="field">
+            <span>Ваше имя (необязательно)</span>
+            <input id="uf-author" type="text" maxlength="100" placeholder="Аноним">
+          </label>
+
+          <label class="checkbox">
+            <input type="checkbox" id="uf-publish" checked>
+            <span>Опубликовать в магазине — файл увидят все посетители</span>
+          </label>
+
+          <div id="progress-wrap" class="progress-wrap hidden">
+            <div class="progress"><div id="progress-bar" class="progress-bar"></div></div>
+            <div class="progress-text">
+              <span id="progress-label">Загрузка… 0%</span>
+              <span id="progress-speed"></span>
+            </div>
+          </div>
+
+          <div id="upload-error" class="error hidden"></div>
+
+          <button type="submit" id="btn-upload" class="btn-primary btn-block">
+            ⬆ Опубликовать и получить ссылку
+          </button>
+        </form>
+
+        <div id="upload-result" class="upload-result hidden">
+          <div class="result-ico">✅</div>
+          <h3>Готово! Файл опубликован</h3>
+          <p class="muted" id="result-name"></p>
+
+          <div class="share-box">
+            <span class="share-label">Твоя ссылка на файл</span>
+            <div class="share-row">
+              <input id="result-link" readonly>
+              <button type="button" id="result-copy" class="btn-primary">Копировать</button>
+            </div>
+          </div>
+
+          <div class="result-actions">
+            <a id="result-open" class="btn-ghost" href="#">📄 Открыть страницу файла</a>
+            <a id="result-download" class="btn-primary" href="#" download>⬇ Скачать</a>
+          </div>
+
+          <button type="button" id="result-again" class="btn-link">⬆ Загрузить ещё один файл</button>
+        </div>
+      </div>
+
+      <!-- МАГАЗИН -->
+      <section id="market" class="market">
+        <div class="market-head">
+          <h2>🏪 Магазин публикаций</h2>
+          <span id="market-count" class="badge badge-muted"></span>
+        </div>
+        <input id="market-search" class="search" type="search" placeholder="🔎 Поиск по имени, описанию или автору…">
+        <div id="market-grid" class="grid"></div>
+        <div id="market-empty" class="empty hidden">Пока пусто — <b>опубликуй первый файл</b>, и он появится здесь.</div>
+        <div id="market-error" class="error hidden"></div>
+      </section>
+    </section>
+
+    <!-- ============ СТРАНИЦА ФАЙЛА ============ -->
+    <section id="view-file" class="hidden">
+      <button type="button" id="back-btn" class="btn-ghost">← Назад в магазин</button>
+
+      <div id="file-card" class="file-card hidden">
+        <div class="fc-top">
+          <div id="fc-icon" class="fc-icon">📄</div>
+          <div class="fc-titles">
+            <h1 id="fc-name"></h1>
+            <div id="fc-meta" class="fc-meta"></div>
+          </div>
+        </div>
+
+        <p id="fc-desc" class="fc-desc hidden"></p>
+        <img id="fc-preview" class="fc-preview hidden" alt="Предпросмотр">
+
+        <div class="share-box big">
+          <span class="share-label">🔗 Ссылка для скачивания — этой ссылкой делись с кем угодно</span>
+          <div class="share-row">
+            <input id="fc-link" readonly>
+            <button type="button" id="fc-copy" class="btn-primary">Копировать</button>
+          </div>
+        </div>
+
+        <div class="fc-bottom">
+          <a id="fc-download" class="btn-download" href="#" download>⬇ Скачать файл</a>
+          <div class="fc-direct">
+            <span class="share-label">Прямая ссылка файла (скачивается сразу):</span>
+            <div class="share-row">
+              <input id="fc-direct" readonly>
+              <button type="button" id="fc-copy-direct" class="btn-ghost">Копировать</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="fc-notfound" class="empty hidden">😕 Файл не найден — возможно, ссылка устарела.</div>
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    <div>📦 HJK Market — загрузка файлов <b>до 1 ГБ</b>, ссылка после каждой публикации</div>
+    <div class="muted">Файлы хранятся на сервере проекта · магазин всех публикаций доступен всем</div>
+  </footer>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

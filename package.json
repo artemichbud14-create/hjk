@@ -1,0 +1,14 @@
+{
+  "name": "hjk-market",
+  "version": "1.0.0",
+  "private": true,
+  "description": "HJK Market — загрузка и публикация файлов до 1 ГБ с ссылками для скачивания",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}
